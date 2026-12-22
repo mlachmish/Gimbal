@@ -1,0 +1,137 @@
+import SwiftUI
+import AppKit
+
+final class PracticeModel: ObservableObject {
+    @Published var mode: Mode = .halves
+    @Published var position = "Free"
+    @Published var screen = ""
+    @Published var automatic = true
+    @Published var trusted = AXIsProcessTrusted()
+    @Published var warning = ""
+    @Published var test = ""
+    @Published var running = false
+    var command: (Command) -> Void = { _ in }
+    var runChecks: () -> Void = {}
+    var quit: () -> Void = {}
+    var close: () -> Void = {}
+    func refresh(_ result: Feedback, _ plan: Plan, auto: Bool) {
+        mode = plan.mode
+        position = result.position
+        automatic = auto
+        screen = plan.display.name
+    }
+
+    func requestAccess() {
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+    }
+}
+
+private let sea = Color(red: 0.31, green: 0.94, blue: 0.76)
+private let ink = Color(red: 0.052, green: 0.08, blue: 0.115)
+
+private struct MapView: View {
+    let mode: Mode
+    let position: String
+    var body: some View {
+        let tiles = mode == .halves ? ["Left", "Right"] : ["Top left", "Top right", "Bottom left", "Bottom right"]
+        VStack(spacing: 4) {
+            ForEach(0..<(tiles.count / 2), id: \.self) { row in
+                HStack(spacing: 4) {
+                    ForEach(0..<2, id: \.self) { column in
+                        let selected = position == tiles[row*2 + column] || position == "Maximized"
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(selected ? sea : Color.white.opacity(0.14))
+                    }
+                }
+            }
+        }
+        .padding(5).frame(width: 102, height: 63)
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.38), lineWidth: 1.5))
+        .accessibilityElement().accessibilityLabel("Window position").accessibilityValue(position)
+    }
+}
+
+private struct KeyCap: ButtonStyle {
+    let primary: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.frame(maxWidth: .infinity).frame(height: 52)
+            .foregroundStyle(primary ? ink : Color.white)
+            .background(primary ? sea : Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
+            .opacity(configuration.isPressed ? 0.65 : 1)
+    }
+}
+
+struct PracticeView: View {
+    @ObservedObject var model: PracticeModel
+    private func control(_ name: String, _ symbol: String, _ key: String, _ command: Command) -> some View {
+        Button { model.command(command) } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
+                Text(name).font(.system(size: 11, weight: .medium))
+            }
+        }.buttonStyle(KeyCap(primary: name == "Turn right")).help("⌃⌥⌘" + key)
+            .accessibilityLabel(name)
+    }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.085, green: 0.15, blue: 0.20), ink],
+                           startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+            VStack(spacing: 15) {
+                HStack(spacing: 9) {
+                    Image(systemName: "circle.grid.2x2.fill").foregroundStyle(sea)
+                    Text("Gimbal").font(.system(size: 18, weight: .bold))
+                    Spacer()
+                    Button { model.quit() } label: {
+                        Image(systemName: "power").font(.system(size: 12, weight: .medium))
+                    }.help("Quit Gimbal").buttonStyle(.plain).accessibilityLabel("Quit Gimbal")
+                    Text("PRACTICE").font(.system(size: 10, weight: .bold)).tracking(1.5)
+                        .foregroundStyle(sea).padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(sea.opacity(0.10), in: Capsule())
+                }
+                HStack(spacing: 17) {
+                    MapView(mode: model.mode, position: model.position)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(model.mode.rawValue).font(.system(size: 24, weight: .semibold, design: .rounded))
+                        Text(model.screen + "  ·  " + model.position).font(.system(size: 12))
+                            .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    }
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: 7) {
+                    control("Turn left", "arrow.counterclockwise", "←", .turn(-1))
+                    control("Turn right", "arrow.clockwise", "→", .turn(1))
+                    control("Switch", "rectangle.split.2x2", "↓", .toggle)
+                    control("Maximize", "arrow.up.left.and.arrow.down.right", "↑", .maximize)
+                }.disabled(model.running)
+                HStack {
+                    Text("⌃⌥⌘  +  ←  →  ↓  ↑").font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button(model.automatic ? "Auto layout" : "Reset to auto") { model.command(.reset) }
+                        .buttonStyle(.plain).foregroundStyle(sea).disabled(model.running || model.automatic)
+                }
+                Divider()
+                HStack(spacing: 7) {
+                    Circle().fill(model.trusted ? sea : .orange).frame(width: 7, height: 7)
+                    Text(model.trusted ? "Other apps enabled" : "Practice window only").font(.system(size: 12))
+                    Spacer()
+                    if !model.trusted {
+                        Button("Allow Accessibility…") { model.requestAccess() }.controlSize(.small)
+                    } else {
+                        Button("Done") { model.close() }.controlSize(.small)
+                    }
+                }
+                HStack(spacing: 8) {
+                    Button(model.running ? "Testing…" : "Test displays") { model.runChecks() }
+                        .controlSize(.small).disabled(model.running)
+                    Text(!model.warning.isEmpty ? model.warning : model.test.isEmpty ? "Moves this window on each display." : model.test)
+                        .font(.system(size: 11)).foregroundStyle(model.warning.isEmpty ? .secondary : Color.orange)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+            }.frame(maxWidth: 366).padding(18)
+        }.foregroundStyle(.white).preferredColorScheme(.dark)
+    }
+}

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "Gimbal",
+  "UUID": "family.lachmish.gimbal",
+  "Author": "Matan Lachmish",
+  "Version": "1.1.0.0",
+  "Description": "Tile, center or move the focused Mac window between displays. Requires the Gimbal menu bar app.",
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "7.1" },
+  "OS": [{ "Platform": "mac", "MinimumVersion": "13" }],
+  "Nodejs": { "Version": "24" },
+  "CodePath": "plugin.js",
+  "Icon": "images/plugin",
+  "Category": "Gimbal",
+  "CategoryIcon": "images/action",
+  "Actions": [{
+    "Name": "Window Dial",
+    "Tooltip": "Turn to move. Press to switch layout. Tap to maximize. Hold the strip for Auto.",
+    "UUID": "family.lachmish.gimbal.window",
+    "Icon": "images/action",
+    "Controllers": ["Encoder"],
+    "States": [{ "Image": "images/key", "ShowTitle": false }],
+    "SupportedInMultiActions": false,
+    "Encoder": {
+      "layout": "layout.json",
+      "StackColor": "#50EFC2",
+      "TriggerDescription": {
+        "Rotate": "Move window",
+        "Push": "Switch halves and quarters",
+        "Touch": "Maximize",
+        "LongTouch": "Restore automatic layout"
+      }
+    }
+  }, {
+    "Name": "Display Dial",
+    "Tooltip": "Turn for previous or next display. Press or tap to center. Hold the strip for native full screen.",
+    "UUID": "family.lachmish.gimbal.display",
+    "Icon": "monitor",
+    "Controllers": ["Encoder"],
+    "States": [{ "Image": "monitor", "ShowTitle": false }],
+    "SupportedInMultiActions": false,
+    "Encoder": {
+      "layout": "layout.json",
+      "StackColor": "#50EFC2",
+      "TriggerDescription": {
+        "Rotate": "Previous or next display",
+        "Push": "Move to center",
+        "Touch": "Move to center",
+        "LongTouch": "Toggle macOS full screen"
+      }
+    }
+  }]
+}

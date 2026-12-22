@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/layout.json",
+  "id": "gimbal-window",
+  "controller": "Encoder",
+  "items": [
+    {"type":"pixmap","key":"grid","rect":[8,23,63,54]},
+    {"type":"text","key":"mode","rect":[79,19,119,29],"font":{"size":20,"weight":600},"alignment":"left","color":"#56ECC2"},
+    {"type":"text","key":"position","rect":[79,51,119,28],"font":{"size":15,"weight":500},"alignment":"left","color":"#FFFFFF"}
+  ]
+}

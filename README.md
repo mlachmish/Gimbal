@@ -85,3 +85,9 @@ Compare extracted files when checking a rebuild. ZIP timestamps can vary, and th
 The source baseline is the corrected `Gimbal-1.1.zip` containing app **1.1.0 (2)** and plugin **1.1.0.0**. Its SHA-256 is `258e5d7c11375145473a0a9b8c17fb68b7e3b250c8d56fd4c0a69e50b6069a93`. The corrected build retries a clipped resize after a display transfer and includes minimum-width and native full-screen checks in [Tests/Live.swift](Tests/Live.swift).
 
 The initial import preserves the Makefile, scripts, resources, source and tests byte for byte. The README and ignore rules are repository-specific. Generated packages and local profile instructions are excluded from version control.
+
+## License
+
+Copyright © 2026 Matan Lachmish. Gimbal is available under the [MIT License](LICENSE).
+
+The original 1.1 packaging script omits the license file. Include `LICENSE` with any copies you distribute.

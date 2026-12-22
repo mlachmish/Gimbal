@@ -34,21 +34,20 @@ private struct MapView: View {
     let mode: Mode
     let position: String
     var body: some View {
-        let tiles = mode == .halves ? ["Left", "Right"] : ["Top left", "Top right", "Bottom left", "Bottom right"]
-        VStack(spacing: 4) {
-            ForEach(0..<(tiles.count / 2), id: \.self) { row in
-                HStack(spacing: 4) {
-                    ForEach(0..<2, id: \.self) { column in
-                        let selected = position == tiles[row*2 + column] || position == "Maximized"
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(selected ? sea : Color.white.opacity(0.14))
-                    }
-                }
+        GeometryReader { proxy in
+            let frames = mode.frames(in: CGRect(origin: .zero, size: proxy.size))
+            ForEach(frames.indices, id: \.self) { index in
+                let frame = frames[index]
+                let selected = position == mode.labels[index] || position == "Maximized"
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(selected ? sea : Color.white.opacity(0.14))
+                    .frame(width: max(0, frame.width - 4), height: max(0, frame.height - 4))
+                    .position(x: frame.midX, y: frame.midY)
             }
         }
-        .padding(5).frame(width: 102, height: 63)
+        .padding(3).frame(width: 102, height: 63)
         .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.38), lineWidth: 1.5))
-        .accessibilityElement().accessibilityLabel("Window position").accessibilityValue(position)
+        .accessibilityElement().accessibilityLabel("Window position").accessibilityValue(mode.rawValue + ", " + position)
     }
 }
 

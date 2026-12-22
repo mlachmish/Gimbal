@@ -5,7 +5,7 @@ const {spawn} = require('node:child_process');
 const {once} = require('node:events');
 const {setTimeout: sleep} = require('node:timers/promises');
 const plugin = '../work/plugin/family.lachmish.gimbal.sdPlugin/';
-const {actionID, displayID, translate, connect} = require(plugin + 'plugin.js');
+const {actionID, displayID, translate, connect, grid} = require(plugin + 'plugin.js');
 const manifest = require(plugin + 'manifest.json');
 const layout = require(plugin + manifest.Actions[0].Encoder.layout);
 assert.deepEqual(layout.items.map(i=>i.key), ['grid','mode','position']);
@@ -34,6 +34,19 @@ assert.equal(translate({action:displayID,event:'dialRotate',payload:{ticks:0}}),
 assert.equal(translate({action:actionID,event:'touchTap',payload:{hold:true}}),'auto');
 assert.equal(manifest.Actions.length,2);
 
+function checkColumns(image, position) {
+  const svg = Buffer.from(image.split(',')[1], 'base64').toString();
+  const cells = [...svg.matchAll(/<rect [^>]+/g)].map(([tag]) =>
+    Object.fromEntries([...tag.matchAll(/(\w+)="([^"]+)"/g)].map(([,key,val]) => [key,val])));
+  assert.deepEqual(cells.map(c => [+c.x,+c.y,+c.width,+c.height]),
+    [[3,3,27,102],[36,3,54,102],[96,3,27,102]]);
+  assert.deepEqual(cells.map(c => c.fill), ['Left','Center','Right'].map(label =>
+    position === label || position === 'Maximized' ? '#56ECC2' : '#344D5F'));
+}
+for (const label of ['Free','Left','Center','Right','Maximized','Full screen']) {
+  checkColumns(grid('Ultrawide', label), label);
+}
+
 class Deck extends EventTarget {
   sent = [];
   send(data) { this.sent.push(JSON.parse(data)); }
@@ -61,6 +74,7 @@ async function main() {
           assert.equal(f.event,'setFeedback');
           assert.equal(f.context,context);
           assert.match(f.payload.grid,/^data:image\/svg\+xml;base64,/);
+          if (mode === 'Ultrawide') checkColumns(f.payload.grid, position);
           socket.sent = socket.sent.filter(entry=>entry.context!==context);
           return;
         }
@@ -93,12 +107,24 @@ async function main() {
     await check('Display 2','Upper','dial2');
     display('dialRotate',{ticks:1});
     await check('Display 3','Main','dial2');
-    await check('Halves','Free');
-    rotate(1); await check('Halves','Right');
+    await check('Ultrawide','Free');
+    for (const p of ['Right','Left','Center','Right']) { rotate(1); await check('Ultrawide',p); }
+    for (const p of ['Center','Left','Right']) { rotate(-1); await check('Ultrawide',p); }
+    rotate(-7); await check('Ultrawide','Center');
+    rotate(8); await check('Ultrawide','Left');
+    const cycle = () => { socket.simulate('dialDown'); socket.simulate('dialUp'); };
+    cycle(); await check('Quarters','Free');
+    cycle(); await check('Halves','Free');
+    cycle(); await check('Ultrawide','Left');
+    socket.simulate('touchTap',{hold:false}); await check('Ultrawide','Maximized');
+    cycle(); await check('Quarters','Maximized');
+    socket.simulate('touchTap',{hold:true}); await check('Ultrawide','Maximized');
+    rotate(1); await check('Ultrawide','Right');
+    console.log('PASS · ultrawide zones, wrap, signed turns, switch, maximize, Auto and strip highlights');
     display('dialDown'); display('dialUp');
-    await check('Halves','Free');
-    rotate(-1); await check('Halves','Left');
-    display('touchTap',{hold:false}); await check('Halves','Free');
+    await check('Ultrawide','Free');
+    rotate(-1); await check('Ultrawide','Left');
+    display('touchTap',{hold:false}); await check('Ultrawide','Free');
     display('dialRotate',{ticks:-1});
     await check('Display 2','Upper','dial2');
     await check('Quarters','Free');

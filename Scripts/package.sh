@@ -10,5 +10,5 @@ unzip -tq "$stage/Gimbal.zip"
 unzip -q "$stage/Gimbal.zip" -d "$stage/unpacked"
 codesign --verify --deep --strict --verbose=2 "$stage/unpacked/Gimbal/outputs/Gimbal.app"
 cmp outputs/Gimbal.app/Contents/MacOS/Gimbal "$stage/unpacked/Gimbal/outputs/Gimbal.app/Contents/MacOS/Gimbal"
-cp "$stage/Gimbal.zip" outputs/Gimbal-1.1.zip
+cp "$stage/Gimbal.zip" outputs/Gimbal-1.2.zip
 echo "$stage"

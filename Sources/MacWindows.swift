@@ -148,13 +148,25 @@ private extension AXUIElement {
         // On a transfer AppKit can clamp the first enlargement to the old
         // screen's edge. Once the window has landed, finish the enlargement
         // against the destination. Never retry a minimum-size refusal.
-        let clipped = actual.width < s.width - 2 || actual.height < s.height - 2
-        if clipped && s != old.size && bounds.contains(CGPoint(x: actual.midX, y: actual.midY))
-            && !bounds.contains(CGPoint(x: old.midX, y: old.midY)) {
-            try verifyFocus()
-            try set(kAXSizeAttribute, AXValueCreate(.cgSize, &s))
-            actual = rect ?? actual
-            if actual.near(target) { return actual }
+        if !bounds.contains(CGPoint(x: old.midX, y: old.midY)) {
+            // AppKit can keep the previous screen's bottom edge through the
+            // first retry. Allow one display refresh only for a stuck transfer.
+            for attempt in 0..<2 {
+                guard bounds.contains(CGPoint(x: actual.midX, y: actual.midY)),
+                      actual.width <= s.width + 2, actual.height <= s.height + 2,
+                      (s.width > old.width && actual.width < s.width - 2) ||
+                      (s.height > old.height && actual.height < s.height - 2) else { break }
+                if attempt == 1 {
+                    Thread.sleep(forTimeInterval: 0.020)
+                    // Never follow a drag or a focus change with a delayed write.
+                    guard let settled = rect else { return actual }
+                    guard settled.near(actual) else { return settled }
+                }
+                try verifyFocus()
+                try set(kAXSizeAttribute, AXValueCreate(.cgSize, &s))
+                actual = rect ?? actual
+                if actual.near(target) { return actual }
+            }
         }
         // Respect minimum sizes and keep the right and bottom edges on screen.
         p.x = max(bounds.minX, min(p.x, bounds.maxX - actual.width))

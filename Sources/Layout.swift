@@ -1,9 +1,46 @@
 import Foundation
 import CoreGraphics
 
-enum Mode: String, Codable {
-    case halves = "Halves", quarters = "Quarters"
-    var other: Mode { self == .halves ? .quarters : .halves }
+enum Mode: String, Codable, CaseIterable {
+    case halves = "Halves", quarters = "Quarters", ultrawide = "Ultrawide"
+
+    // Labels follow the same order as the frames and clockwise dial movement.
+    var labels: [String] {
+        switch self {
+        case .halves: return ["Left", "Right"]
+        case .quarters: return ["Top left", "Top right", "Bottom right", "Bottom left"]
+        case .ultrawide: return ["Left", "Center", "Right"]
+        }
+    }
+
+    func next(on display: Display) -> Mode {
+        switch self {
+        case .halves: return display.isUltrawide ? .ultrawide : .quarters
+        case .quarters: return .halves
+        case .ultrawide: return .quarters
+        }
+    }
+
+    func frames(in area: CGRect) -> [CGRect] {
+        let x = area.minX, y = area.minY
+        if self == .ultrawide {
+            // Round shared edges relative to the usable origin, never individual widths.
+            let a = floor(area.width / 4), b = floor(3 * area.width / 4)
+            return [CGRect(x: x, y: y, width: a, height: area.height),
+                    CGRect(x: x + a, y: y, width: b - a, height: area.height),
+                    CGRect(x: x + b, y: y, width: area.width - b, height: area.height)]
+        }
+        let left = floor(area.width / 2), right = area.width - left
+        let top = self == .quarters ? floor(area.height / 2) : area.height
+        let bottom = area.height - top
+        var parts = [CGRect(x: x, y: y, width: left, height: top),
+                     CGRect(x: x + left, y: y, width: right, height: top)]
+        if self == .quarters {
+            parts += [CGRect(x: x + left, y: y + top, width: right, height: bottom),
+                      CGRect(x: x, y: y + top, width: left, height: bottom)]
+        }
+        return parts
+    }
 }
 
 struct Display: Equatable {
@@ -28,10 +65,14 @@ struct Display: Equatable {
         return displays.max { score($0) < score($1) }
     }
 
+    // Use the whole screen for detection so moving the Dock cannot change the mode.
+    var isUltrawide: Bool { frame.height > 0 && frame.width * 9 >= frame.height * 21 }
+
     func defaultMode(in displays: [Display]) -> Mode {
+        if isUltrawide { return .ultrawide }
         // A display with another screen below it uses the grid. Side-by-side and
         // single-screen setups default to halves. Allow for a small alignment offset.
-        displays.contains { $0.id != id && $0.frame.minY >= frame.maxY - 2 } ? .quarters : .halves
+        return displays.contains { $0.id != id && $0.frame.minY >= frame.maxY - 2 } ? .quarters : .halves
     }
 
     // Order by physical centers, independent of which screen owns the menu bar.
@@ -46,41 +87,13 @@ struct Display: Equatable {
         return ring[(i + (ticks % ring.count) + ring.count) % ring.count]
     }
 
-    func tiles(_ mode: Mode) -> [CGRect] {
-        let x = usable.minX, y = usable.minY
-        let left = (usable.width / 2).rounded(.down)
-        let right = usable.width - left
-        let top = mode == .quarters ? (usable.height / 2).rounded(.down) : usable.height
-        let bottom = usable.height - top
-        var parts = [CGRect(x: x, y: y, width: left, height: top),
-                     CGRect(x: x + left, y: y, width: right, height: top)]
-        if mode == .quarters {
-            parts += [CGRect(x: x + left, y: y + top, width: right, height: bottom),
-                      CGRect(x: x, y: y + top, width: left, height: bottom)]
-        }
-        return parts
-    }
+    func tiles(_ mode: Mode) -> [CGRect] { mode.frames(in: usable) }
 }
 
 extension CGRect {
     func near(_ other: CGRect, tolerance: CGFloat = 2) -> Bool {
         abs(minX - other.minX) <= tolerance && abs(minY - other.minY) <= tolerance &&
         abs(width - other.width) <= tolerance && abs(height - other.height) <= tolerance
-    }
-}
-
-enum Tile: String, CaseIterable {
-    case left, right, tl, tr, br, bl
-
-    func frame(on display: Display) -> CGRect {
-        switch self {
-        case .left: return display.tiles(.halves)[0]
-        case .right: return display.tiles(.halves)[1]
-        case .tl: return display.tiles(.quarters)[0]
-        case .tr: return display.tiles(.quarters)[1]
-        case .br: return display.tiles(.quarters)[2]
-        case .bl: return display.tiles(.quarters)[3]
-        }
     }
 }
 
@@ -122,8 +135,10 @@ struct Placement: Equatable {
     static func transfer(_ rect: CGRect, from source: Display, to destination: Display) -> CGRect {
         if source.id == destination.id { return rect }
         if rect.near(source.usable) { return destination.usable }
-        for tile in Tile.allCases where rect.near(tile.frame(on: source), tolerance: 4) {
-            return tile.frame(on: destination)
+        for mode in Mode.allCases {
+            if let i = source.tiles(mode).firstIndex(where: { rect.near($0, tolerance: 4) }) {
+                return destination.tiles(mode)[i]
+            }
         }
         // Free windows retain their point size and relative position in the
         // available travel range. Only shrink axes that cannot fit.
@@ -139,9 +154,7 @@ struct Placement: Equatable {
     }
     static func describe(_ rect: CGRect, on d: Display, mode: Mode) -> String {
         if rect.near(d.usable) { return "Maximized" }
-        let labels = mode == .halves ? ["Left", "Right"] :
-            ["Top left", "Top right", "Bottom right", "Bottom left"]
-        if let i = d.tiles(mode).firstIndex(where: { rect.near($0, tolerance: 8) }) { return labels[i] }
+        if let i = d.tiles(mode).firstIndex(where: { rect.near($0, tolerance: 8) }) { return mode.labels[i] }
         return "Free"
     }
 
@@ -152,6 +165,9 @@ struct Placement: Equatable {
         let index: Int
         if let i = tiles.firstIndex(where: { rect.near($0, tolerance: 8) }) {
             index = i
+        } else if mode == .ultrawide {
+            // From a free or maximized window the first tick goes toward its edge.
+            index = 1
         } else {
             // A freely placed window in a quadrant advances from its center.
             // From a centered, maximized or half window, enter at TL (CW) or BL (CCW).
@@ -162,7 +178,7 @@ struct Placement: Equatable {
                 index = dy < 0 ? (dx < 0 ? 0 : 1) : (dx < 0 ? 3 : 2)
             }
         }
-        return tiles[(index + (ticks % 4) + 4) % 4]
+        return tiles[(index + (ticks % tiles.count) + tiles.count) % tiles.count]
     }
 }
 
@@ -220,8 +236,8 @@ struct Engine<Key: Hashable> {
             }
             switch c {
             case .status: break
-            case .reset: overrides[d.id] = nil
-            case .toggle: overrides[d.id] = mode(for: d, in: displays).other
+            case .reset: select(nil, for: d)
+            case .toggle: select(mode(for: d, in: displays).next(on: d), for: d)
             case .maximize: rect = d.usable; move = true
             case .center: rect = Placement.centered(rect, on: d); move = true
             case .fullScreen: fullScreen.toggle()
@@ -255,8 +271,8 @@ struct Engine<Key: Hashable> {
                                target: plan.rect, obsolete: Array(history.suffix(5)), until: time + 0.18)
     }
 
-    mutating func toggle(_ display: Display, in displays: [Display]) {
-        overrides[display.id] = mode(for: display, in: displays).other
+    mutating func select(_ mode: Mode?, for display: Display) {
+        overrides[display.id] = mode
     }
 
     mutating func failed(key: Key) { pending[key] = nil }

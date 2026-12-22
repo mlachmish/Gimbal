@@ -3,7 +3,7 @@
   "Name": "Gimbal",
   "UUID": "family.lachmish.gimbal",
   "Author": "Matan Lachmish",
-  "Version": "1.1.0.0",
+  "Version": "1.2.0.0",
   "Description": "Tile, center or move the focused Mac window between displays. Requires the Gimbal menu bar app.",
   "SDKVersion": 2,
   "Software": { "MinimumVersion": "7.1" },
@@ -15,7 +15,7 @@
   "CategoryIcon": "images/action",
   "Actions": [{
     "Name": "Window Dial",
-    "Tooltip": "Turn to move. Press to switch layout. Tap to maximize. Hold the strip for Auto.",
+    "Tooltip": "Turn to tile. Press to cycle layouts, including 25/50/25 on ultrawides. Tap to maximize. Hold the strip for Auto.",
     "UUID": "family.lachmish.gimbal.window",
     "Icon": "images/action",
     "Controllers": ["Encoder"],
@@ -26,7 +26,7 @@
       "StackColor": "#50EFC2",
       "TriggerDescription": {
         "Rotate": "Move window",
-        "Push": "Switch halves and quarters",
+        "Push": "Cycle layouts on this display",
         "Touch": "Maximize",
         "LongTouch": "Restore automatic layout"
       }

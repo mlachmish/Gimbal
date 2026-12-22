@@ -14,6 +14,11 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
     private var monitor: Timer?
     private var last = Feedback.message("Ready")
 
+    private struct LayoutChoice {
+        let displayID: String
+        let mode: Mode?
+    }
+
     func applicationDidFinishLaunching(_ note: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "rectangle.split.2x2", accessibilityDescription: "Gimbal")
@@ -88,10 +93,25 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
         if last.mode != "Gimbal" { add(last.mode + "    " + last.position) }
         if !model.warning.isEmpty { add(model.warning) }
         menu.addItem(.separator())
-        for (index, d) in Display.connected.sorted(by: { $0.frame.minY < $1.frame.minY }).enumerated() {
-            let mode = controller.engine.mode(for: d, in: Display.connected)
-            add(d.name + "    ·    " + mode.rawValue + (controller.engine.overrides[d.id] == nil ? " (Auto)" : ""),
-                #selector(toggleDisplay(_:)), tag: index)
+        let screens = Display.connected
+        for d in screens.sorted(by: { $0.frame.minY < $1.frame.minY }) {
+            let selected = controller.engine.overrides[d.id]
+            let automatic = d.defaultMode(in: screens)
+            let title = d.name + "    ·    " + (selected ?? automatic).rawValue + (selected == nil ? " (Auto)" : "")
+            let row = menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            let choices = NSMenu(title: d.name)
+            func choice(_ title: String, _ mode: Mode?) {
+                let entry = choices.addItem(withTitle: title, action: #selector(selectLayout(_:)), keyEquivalent: "")
+                entry.target = self
+                entry.representedObject = LayoutChoice(displayID: d.id, mode: mode)
+                entry.state = selected == mode ? .on : .off
+            }
+            choice("Auto (" + automatic.rawValue + ")", nil)
+            choices.addItem(.separator())
+            for mode in Mode.allCases {
+                choice(mode == .ultrawide ? "Ultrawide (25% / 50% / 25%)" : mode.rawValue, mode)
+            }
+            row.submenu = choices
         }
         add("Reset all displays to Auto", #selector(resetModes))
         menu.addItem(.separator())
@@ -116,10 +136,10 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
         bridge?.send(result)
     }
 
-    @objc func toggleDisplay(_ sender: NSMenuItem) {
-        let screens = Display.connected.sorted { $0.frame.minY < $1.frame.minY }
-        guard screens.indices.contains(sender.tag), !model.running else { return }
-        controller.engine.toggle(screens[sender.tag], in: screens)
+    @objc func selectLayout(_ sender: NSMenuItem) {
+        guard !model.running, let choice = sender.representedObject as? LayoutChoice,
+              let display = Display.connected.first(where: { $0.id == choice.displayID }) else { return }
+        controller.engine.select(choice.mode, for: display)
         bridge?.send(controller.handle([.status]))
     }
 
@@ -202,6 +222,13 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
             steps.append((d, .halves, .turn(1), halves[1]))
             steps.append((d, .halves, .turn(-1), halves[0]))
             steps.append((d, .halves, .maximize, d.usable))
+            if d.isUltrawide {
+                let zones = d.tiles(.ultrawide)
+                steps.append((d, .ultrawide, .toggle, d.usable))
+                steps.append((d, .ultrawide, .turn(-1), zones[0]))
+                for i in [1, 2, 0] { steps.append((d, .ultrawide, .turn(1), zones[i])) }
+                for i in [2, 1, 0] { steps.append((d, .ultrawide, .turn(-1), zones[i])) }
+            }
         }
         model.running = true
         var count = 0, ok = 0
@@ -220,9 +247,7 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
                 _ = tester.handle([cmd], practice: true)
             } else {
                 w.setFrame(Display.flip(step.expected, primaryHeight: h), display: true, animate: false)
-                if tester.engine.mode(for: step.display, in: Display.connected) != .quarters {
-                    _ = tester.handle([.toggle], practice: true)
-                }
+                tester.engine.select(step.mode, for: step.display)
             }
             let actual = Display.flip(w.frame, primaryHeight: h)
             let mode = tester.engine.mode(for: step.display, in: Display.connected)

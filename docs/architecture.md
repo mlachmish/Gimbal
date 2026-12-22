@@ -15,13 +15,19 @@ Suppose a window sits in the top left. You turn clockwise twice before the app h
 
 Two clicks in one batch advance two corners. For clicks in different batches, the engine remembers the intended frame and up to five older frames **per window** for 180 ms. A read matching an older frame can continue from the intended position. A new drag, a changed display area or a rejected write invalidates the prediction. Other windows keep their own histories.
 
-The engine keeps display choices separately. One display can stay in Quarters while another stays in Halves. Moving a window between them preserves its current tile. The next turn uses the destination’s mode.
+The engine keeps overrides by display ID. Auto checks the full screen’s aspect ratio before considering the arrangement of other displays. A ratio of 21:9 or wider selects Ultrawide. Moving a window preserves its tile across all three layouts. The next turn uses the destination’s mode.
+
+## Three columns
+
+`Mode.frames(in:)` supplies the same geometry to the placement engine and the Practice preview. For a usable width of `w`, the column boundaries are `floor(w / 4)` and `floor(3 * w / 4)` points from the usable left edge. Adjacent columns share a boundary, so odd widths leave no gaps. Moving the Dock changes the usable frame without changing the aspect ratio used by Auto.
+
+Ultrawide turns advance through **Left → Center → Right**. A free or maximized window starts the calculation at the center index, so a single tick lands on the corresponding side. The plugin uses the existing `mode` and `position` fields to highlight the column on the strip. Existing profiles keep the same action identifiers.
 
 ## Coordinates and constraints
 
-[Display geometry](../Sources/Layout.swift) uses points with the origin at the top left of the primary display. AppKit coordinates are flipped using that display’s height. A screen above or to the left can have negative coordinates. Splitting the usable frame at whole-point boundaries gives any leftover point to the right or bottom tile.
+[Display geometry](../Sources/Layout.swift) uses points with the origin at the top left of the primary display. AppKit coordinates are flipped using that display’s height. A screen above or to the left can have negative coordinates. In Halves and Quarters, any extra point goes to the right or bottom tile.
 
-[Window writes](../Sources/MacWindows.swift) check focus, shrink before moving when needed, then enlarge on the destination. If the first enlargement was clipped by the old display, Gimbal can retry after checking focus again. A window’s own size limits still apply.
+[Window writes](../Sources/MacWindows.swift) check focus, shrink before moving when needed, then enlarge on the destination. When macOS clips an enlargement at the previous display’s edge, Gimbal retries immediately. If the window is still too small, it waits 20 ms and retries once more only if the frame is stable. Each retry checks focus. A window’s own size limits still apply.
 
 ## Local communication
 

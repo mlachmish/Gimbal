@@ -86,7 +86,16 @@ final class Live: NSObject, NSApplicationDelegate {
             let auto = d.defaultMode(in:screens)
             defaults.append(d.name + " " + auto.rawValue)
             jobs.append((a,d,q[0],"auto",q[0],"Auto"))
-            if auto == .halves { jobs.append((a,d,nil,"switch",q[0],"Quarters")) }
+            if auto == .ultrawide {
+                let zones = d.tiles(.ultrawide)
+                jobs.append((a,d,nil,"turn -1",zones[0],"Wide left"))
+                jobs.append((a,d,nil,"turn 1",zones[1],"Wide center"))
+                jobs.append((a,d,nil,"turn 1",zones[2],"Wide right"))
+                jobs.append((a,d,nil,"turn 1",zones[0],"Wide wrap"))
+                jobs.append((a,d,nil,"turn -1",zones[2],"Wide reverse"))
+                jobs.append((a,d,nil,"turn -4",zones[1],"Wide reverse burst"))
+            }
+            if auto != .quarters { jobs.append((a,d,q[0],"switch",q[0],"Quarters")) }
             for i in [1,2,3,0] { jobs.append((a,d,nil,"turn 1",q[i],"CW" + String(i))) }
             for i in [3,2,1,0] { jobs.append((a,d,nil,"turn -1",q[i],"CCW" + String(i))) }
             jobs.append((b,d,q[2],"turn 1",q[3],"B independent"))

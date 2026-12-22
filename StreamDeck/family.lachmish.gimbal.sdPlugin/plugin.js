@@ -45,15 +45,22 @@ function displayFeedback({screenNumber, screenCount, screenName, position, mode}
           grid:'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')};
 }
 
+// Touch strip rectangles in the 126 × 108 viewBox, with six-point gutters.
+const grids = {
+  Halves: [['Left',3,3,57,102], ['Right',66,3,57,102]],
+  Quarters: [['Top left',3,3,57,48], ['Top right',66,3,57,48],
+             ['Bottom left',3,57,57,48], ['Bottom right',66,57,57,48]],
+  Ultrawide: [['Left',3,3,27,102], ['Center',36,3,54,102], ['Right',96,3,27,102]]
+};
+
 function grid(mode, position) {
-  const rows = mode === 'Halves' ? 1 : 2;
-  const labels = rows === 1 ? ['Left','Right'] : ['Top left','Top right','Bottom left','Bottom right'];
   let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="126" height="108" viewBox="0 0 126 108">';
-  for (let i = 0; i < labels.length; i++) {
-    const lit = labels[i] === position || position === 'Maximized';
+  const cells = Object.hasOwn(grids, mode) ? grids[mode] : grids.Quarters;
+  for (const [label,x,y,width,height] of cells) {
+    const lit = label === position || position === 'Maximized';
     const color = lit ? '#56ECC2' : '#344D5F';
-    svg += '<rect rx="7" x="' + (3 + i%2*63) + '" y="' + (3 + Math.floor(i/2)*54) +
-           '" width="57" height="' + (108/rows-6) + '" fill="' + color + '"/>';
+    svg += '<rect rx="7" x="' + x + '" y="' + y + '" width="' + width +
+           '" height="' + height + '" fill="' + color + '"/>';
   }
   return 'data:image/svg+xml;base64,' + Buffer.from(svg + '</svg>').toString('base64');
 }

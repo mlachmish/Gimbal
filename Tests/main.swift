@@ -8,7 +8,7 @@ let lower = Display(id: "low", name: "Main", frame: CGRect(x: 0,y: 0,width: 5120
 let side = Display(id: "side", name: "Side", frame: CGRect(x: -1500,y: 0,width: 1500,height: 960),
                    usable: CGRect(x: -1500,y: 30,width: 1500,height: 890))
 let screens = [lower, upper, side]
-let q = upper.tiles(.quarters), h = lower.tiles(.halves)
+let q = upper.tiles(.quarters), h = lower.tiles(.halves), zones = lower.tiles(.ultrawide)
 
 if CommandLine.arguments.count == 2 {
     // Drive the production protocol and engine with a deterministically simulated window.
@@ -31,9 +31,28 @@ func expect(_ ok: @autoclosure () -> Bool, _ msg: String, _ line: Int = #line) {
     if !ok() { fatalError("Line \(line) · " + msg) }
 }
 expect(upper.defaultMode(in:screens) == .quarters, "top")
-expect(lower.defaultMode(in:screens) == .halves, "bottom")
+expect(lower.defaultMode(in:screens) == .ultrawide, "ultrawide uses three columns")
 expect(side.defaultMode(in:screens) == .halves, "side")
 expect(upper.defaultMode(in:[upper]) == .halves, "unplug")
+let wideFrame = CGRect(x: -5120, y: -142, width: 5120, height: 1440)
+let wide = Display(id: "wide", name: "Wide", frame: wideFrame, usable: wideFrame)
+expect(wide.defaultMode(in: [wide]) == .ultrawide, "ultrawide alone")
+expect(wide.tiles(.ultrawide) == [
+    CGRect(x: -5120, y: -142, width: 1280, height: 1440),
+    CGRect(x: -3840, y: -142, width: 2560, height: 1440),
+    CGRect(x: -1280, y: -142, width: 1280, height: 1440)
+], "negative screen origin, full height and exact widths")
+expect(zones == [CGRect(x: 82, y: 27, width: 1259, height: 1413),
+                 CGRect(x: 1341, y: 27, width: 2519, height: 1413),
+                 CGRect(x: 3860, y: 27, width: 1260, height: 1413)], "Dock and menu bar excluded")
+let border = Display(id: "border", name: "21:9",
+                     frame: CGRect(x: 0, y: -900, width: 2100, height: 900),
+                     usable: CGRect(x: 80, y: -870, width: 2020, height: 870))
+expect(border.defaultMode(in: [border,lower]) == .ultrawide, "frame ratio wins over stack and insets")
+let standard = Display(id: "standard", name: "Standard",
+                       frame: CGRect(x: 0, y: 0, width: 2099, height: 900),
+                       usable: CGRect(x: 0, y: 30, width: 2099, height: 870))
+expect(standard.defaultMode(in: [standard]) == .halves, "below threshold despite wide usable area")
 let ring = Display.ordered(screens)
 expect(ring == [side,upper,lower], "independent of primary display order")
 expect(Display.ordered([upper,side,lower]) == ring, "same order after reconnect")
@@ -43,9 +62,12 @@ expect(side.destination(-1,in:ring) == lower, "negative wrap")
 expect(lower.destination(4,in:ring) == side, "large positive wrap")
 expect(upper.destination(-7,in:[upper]) == upper, "single display")
 expect(Placement.transfer(upper.usable,from:upper,to:lower) == lower.usable,"keep maximized")
-for tile in Tile.allCases {
-    let result = Placement.transfer(tile.frame(on:upper),from:upper,to:lower)
-    expect(result == tile.frame(on:lower),"keep tile across different resolutions")
+for mode in Mode.allCases {
+    for (i, tile) in upper.tiles(mode).enumerated() {
+        let result = Placement.transfer(tile,from:upper,to:lower)
+        expect(result == lower.tiles(mode)[i],"keep tile across different resolutions")
+        expect(Placement.transfer(result,from:lower,to:upper) == tile,"preserve tile on return")
+    }
 }
 let loose = CGRect(x: -350,y: -1112,width: 802,height: 416)
 let centered = Placement.centered(loose,on:upper)
@@ -68,14 +90,36 @@ expect(Display.containing(CGRect(x: -5000,y: 600,width: 120,height: 210), in:scr
 expect(Display.containing(.zero, in:[]) == nil, "no displays")
 for d in screens {
     expect(Display.flip(Display.flip(d.usable, primaryHeight:1440), primaryHeight:1440) == d.usable, "AX transform")
-    for m in [Mode.halves, .quarters] {
+    for m in Mode.allCases {
         let tiles = d.tiles(m)
+        expect(tiles.count == m.labels.count, "one position per frame")
         expect(tiles.allSatisfy { d.usable.contains($0) }, "visible frame")
         expect(tiles.map { $0.width * $0.height }.reduce(0,+) == d.usable.width*d.usable.height, "area")
         for (i, a) in tiles.enumerated() {
             for b in tiles.dropFirst(i+1) { expect(!a.intersects(b), "no overlap") }
         }
     }
+}
+for width in 5036...5039 {
+    let area = CGRect(x: -301, y: -101, width: width, height: 987)
+    let pieces = Mode.ultrawide.frames(in: area)
+    expect(pieces[0].minX == area.minX && pieces[0].maxX == pieces[1].minX &&
+           pieces[1].maxX == pieces[2].minX && pieces[2].maxX == area.maxX, "no gaps or overlap")
+    for (piece, fraction) in zip(pieces, [CGFloat(0.25), 0.5, 0.25]) {
+        expect(piece.minY == area.minY && piece.height == area.height &&
+               abs(piece.width - fraction * area.width) < 1, "full height and width within one point")
+    }
+}
+for (i, label) in ["Left","Center","Right"].enumerated() {
+    expect(Placement.describe(zones[i], on: lower, mode: .ultrawide) == label,"zone feedback")
+    for ticks in [-65535,-8,-3,-2,-1,1,2,3,8,65535] {
+        let next = Placement.next(from:zones[i], on:lower, mode:.ultrawide, ticks:ticks)
+        expect(next == zones[(i + ticks + 65535) % 3], "signed turns wrap in three columns")
+    }
+}
+for start in [lower.usable, h[0], CGRect(x:3000,y:170,width:800,height:500)] {
+    expect(Placement.next(from:start,on:lower,mode:.ultrawide,ticks:-1) == zones[0],"enter at left")
+    expect(Placement.next(from:start,on:lower,mode:.ultrawide,ticks:1) == zones[2],"enter at right")
 }
 for start in 0..<4 {
     for tick in -128...128 where tick != 0 {
@@ -96,12 +140,12 @@ func step(_ key: Int, _ obs: CGRect, _ cmds: [Command], _ t: TimeInterval) -> Pl
     return p
 }
 let jump = step(55,q[1],[.display(1)],0)
-expect(jump.display == lower && jump.rect == lower.tiles(.quarters)[1] && jump.mode == .halves,
+expect(jump.display == lower && jump.rect == lower.tiles(.quarters)[1] && jump.mode == .ultrawide,
        "transfer keeps the physical tile, adopts the target display's mode")
 expect(step(55,q[1],[.display(1)],0.01).display == side,"old AX display readback")
 expect(step(56,q[1],[.display(-1)],0.02).display == side,"another window has independent history")
 let mixed = step(57,q[0],[.display(1),.turn(-1),.center],0.03)
-expect(mixed.rect == Placement.centered(h[0],on:lower),"ordered cross-dial commands")
+expect(mixed.rect == Placement.centered(zones[0],on:lower),"ordered cross-dial commands")
 let full = step(58,loose,[.fullScreen],0.04)
 expect(full.toggleFullScreen && !full.shouldWrite, "native full screen is not maximize")
 expect(step(59,loose,[.maximize],0.05).toggleFullScreen == false,"ordinary maximize")
@@ -112,6 +156,31 @@ let solo = e.plan([.display(1)],key:62,observed:loose,displays:[upper],time:0.09
 expect(!solo.shouldWrite && solo.rect == loose, "single screen no write")
 let unplug = e.plan([.display(1)],key:55,observed:q[1],displays:[lower,upper],time:0.10)!
 expect(unplug.display == lower,"prediction invalidated on unplug")
+e.reset()
+for mode in [Mode.quarters, .halves, .ultrawide] {
+    let change = step(31,zones[1],[.toggle],0)
+    expect(change.mode == mode && !change.shouldWrite && change.rect == zones[1], "switch leaves window in place")
+}
+expect(step(31,zones[1],[.reset],0).mode == .ultrawide && e.overrides.isEmpty, "restore wide auto")
+e.select(.halves, for: lower)
+e.select(.ultrawide, for: side)
+expect(step(32,side.usable,[.turn(-1)],0).rect == side.tiles(.ultrawide)[0], "manual mode on standard display")
+expect(step(33,lower.usable,[.turn(1)],0).rect == h[1], "manual override on ultrawide")
+expect(step(34,q[0],[.status],0).mode == .quarters, "other screens independent")
+e.select(nil, for: side)
+expect(e.mode(for:side,in:screens) == .halves && e.mode(for:lower,in:screens) == .halves, "menu resets just one")
+expect(step(35,side.usable,[.toggle],0).mode == .quarters &&
+       step(35,side.usable,[.toggle],0).mode == .halves, "standard display keeps two-mode switch")
+e.reset()
+expect(step(36,zones[0],[.turn(1)],0).rect == zones[1], "left to center")
+expect(step(36,zones[0],[.turn(1)],0.01).rect == zones[2], "stale left frame advances to right")
+expect(step(36,zones[1],[.turn(1)],0.02).rect == zones[0], "stale center frame wraps to left")
+expect(step(37,zones[1],[.turn(-1),.turn(2),.turn(1)],0).rect == zones[0], "ordered burst wraps")
+expect(!step(38,zones[2],[.turn(3)],0).shouldWrite, "full cycle is a no-op")
+let wideTransfer = step(39,zones[1],[.display(-1)],0)
+expect(wideTransfer.display == upper && wideTransfer.mode == .quarters &&
+       wideTransfer.rect == upper.tiles(.ultrawide)[1], "wide center keeps physical zone on transfer")
+expect(step(39,zones[1],[.display(1)],0.01).rect == zones[1], "back to center with stale readback")
 e.reset()
 expect(step(1,q[0],[.turn(1)],0).rect == q[1],"first step")
 expect(step(2,q[0],[.turn(-1)],0.01).rect == q[3],"independent windows")

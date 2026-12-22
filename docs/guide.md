@@ -1,0 +1,56 @@
+[Gimbal](../README.md) / Field guide
+
+# Finding the right spot
+
+## Try a full rotation
+
+Open **Gimbal → Practice Window**. If the display is set to Halves, click **Switch** once. Click **Maximize**, then **Turn right** four times.
+
+| Turn | Clockwise from maximized | Counterclockwise from maximized |
+| :---: | :--- | :--- |
+| 1 | Top left | Bottom left |
+| 2 | Top right | Bottom right |
+| 3 | Bottom right | Top right |
+| 4 | Bottom left | Top left |
+
+Turn back a click from any corner to go the other way. Switch to **Halves** and the direction now picks the side directly. Repeated right turns keep the window on the right.
+
+For a freely placed window, Gimbal checks where its center falls. A window already near a corner advances to the next one. A window centered on either axis starts the sequence in the table.
+
+## Set up a desk
+
+- **Stacked displays.** Auto chooses Quarters when another display begins below this one. Otherwise it chooses Halves. A single display defaults to Halves.
+- **Side by side.** Press the Window Dial on the display where you want Quarters. You can also select the display’s name in the Gimbal menu. Switching layouts leaves the window where it is until you turn.
+- **Back to Auto.** Hold the strip above the Window Dial to reset that display. Choose **Reset all displays to Auto** in the menu for a fresh start. Quitting also clears overrides.
+- **Across screens.** The screen containing the most window area wins. The Display Dial visits displays from left to right by center point, using top to bottom to break ties. It wraps at either end. The strip shows the current display number and a shortened name.
+
+A free window retains its relative position in the available space on the next screen. If one dimension is too large, Gimbal shrinks that dimension to fit. A window’s own minimum size can limit the result.
+
+## Choose how much space to use
+
+| Goal | Gesture | Result |
+| --- | --- | --- |
+| Fit the desktop | Tap the Window Dial strip | Fills the usable area, respecting the Dock and menu bar |
+| Put a window in the middle | Press the Display Dial or tap its strip | Centers at the current size when it fits |
+| Work in a separate Space | Hold the Display Dial strip | Enters native full screen in supported apps. Hold again to leave |
+
+Exit native full screen before tiling or changing displays. A maximized window can move directly.
+
+## Troubleshooting
+
+| What you see | What to try |
+| --- | --- |
+| **Open app** | Start Gimbal and leave it running in the menu bar. The plugin discards turns made while disconnected. |
+| **Allow access** or **Practice window only** | Check **System Settings → Privacy & Security → Accessibility**. After a rebuild, an old entry can still appear enabled. Re-add the copy of Gimbal you intend to run and check for **Other apps enabled**. |
+| **No window** or **Focus changed** | Focus a regular document window and turn again. Menus and dialogs may have no movable window. |
+| **Fixed window** or **Size limited** | Try a resizable window. Some apps enforce a minimum size larger than a quarter. |
+| **One display** | Only one desktop is available. Check the arrangement in macOS Displays if you expected more. |
+| **Unavailable** on a long touch | Check whether the app supports native full screen on this window. |
+| **Hotkeys in use** | Check for another utility using the same key combination. You can still use the two Gimbal actions directly. |
+| A turn selects an item and waits for a press | Assign **Window Dial** or **Display Dial** directly to the encoder. A selection wheel adds a confirmation step. |
+
+## Updating a working installation
+
+Build in a separate folder. Keep a copy of the current app and plugin package until the replacement works. Quit Gimbal before replacing the app, then open the new copy and check Accessibility. Open the matching plugin package in Stream Deck. Existing Gimbal actions use stable identifiers, so updating the plugin does not require importing the sample profile again.
+
+[Back to controls](../README.md#controls) · [Verification steps](../CONTRIBUTING.md#manual-checks)

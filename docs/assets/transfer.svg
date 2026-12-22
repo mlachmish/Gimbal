@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 342" width="1440" height="342" role="img" aria-labelledby="title desc">
+  <title id="title">A window keeps its corner when you move it to a second display</title>
+  <desc id="desc">Start in the lower right quarter. Turn the Display Dial to move to a wider screen. The next right turn of the Window Dial fills the right half there.</desc>
+  <defs>
+    <linearGradient id="bg" x2=".88" y2="1">
+      <stop stop-color="#0d1f31"/><stop offset="1" stop-color="#091321"/>
+    </linearGradient>
+    <linearGradient id="pane" x2=".7" y2="1">
+      <stop stop-color="#9affde"/><stop offset="1" stop-color="#42d8b6"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".7" y2="1">
+      <stop stop-color="#214661"/><stop offset="1" stop-color="#122b43"/>
+    </linearGradient>
+    <g id="wide">
+      <rect width="376" height="163" rx="14" fill="#060f18" stroke="#7192a8" stroke-width="2.5"/>
+      <rect x="9" y="9" width="358" height="145" rx="7" fill="url(#glass)"/>
+      <path d="M188 9v145" stroke="#7597ab" stroke-width="2"/>
+    </g>
+    <g id="arrow" stroke="#67efcd" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="5">
+      <path d="M-28 0h56m-17-17 17 17-17 17"/>
+    </g>
+    <g id="lights" fill="#134a52">
+      <circle cx="11" cy="11" r="2.9"/><circle cx="20" cy="11" r="2.9"/><circle cx="29" cy="11" r="2.9"/>
+    </g>
+  </defs>
+  <rect width="1440" height="342" rx="29" fill="url(#bg)"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" text-anchor="middle">
+    <g fill="#95b7ce" font-size="24" font-weight="500" letter-spacing=".6">
+      <text x="215" y="53">Start in Quarters</text>
+      <text x="690" y="53">Turn the Display Dial</text>
+      <text x="1176" y="53">Turn the Window Dial right</text>
+    </g>
+    <g transform="translate(66 87)">
+      <rect width="298" height="163" rx="14" fill="#060f18" stroke="#7192a8" stroke-width="2.5"/>
+      <rect x="9" y="9" width="280" height="145" rx="7" fill="url(#glass)"/>
+      <path d="M149 9v145M9 81.5h280" stroke="#7597ab" stroke-width="2"/>
+      <rect x="152" y="84.5" width="137" height="69.5" rx="6" fill="url(#pane)"/>
+      <use xlink:href="#lights" x="152" y="84.5"/>
+    </g>
+    <use xlink:href="#arrow" x="431" y="168"/>
+    <g transform="translate(502 87)">
+      <use xlink:href="#wide"/>
+      <rect x="191" y="84.5" width="176" height="69.5" rx="6" fill="url(#pane)"/>
+      <use xlink:href="#lights" x="191" y="84.5"/>
+    </g>
+    <use xlink:href="#arrow" x="933" y="168"/>
+    <g transform="translate(988 87)">
+      <use xlink:href="#wide"/>
+      <rect x="191" y="9" width="176" height="145" rx="6" fill="url(#pane)"/>
+      <use xlink:href="#lights" x="191" y="9"/>
+    </g>
+    <g fill="#f4fbff" font-size="29" font-weight="bold" letter-spacing="-.5">
+      <text x="215" y="303">Bottom right</text>
+      <text x="690" y="303">Same corner</text>
+      <text x="1176" y="303">Right half</text>
+    </g>
+  </g>
+</svg>

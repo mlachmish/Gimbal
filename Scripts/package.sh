@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 stage=$(mktemp -d "$PWD/work/pack.XXXXXX")
 mkdir -p "$stage/Gimbal/outputs"
-cp -R Makefile README.md Sources Scripts Resources Tests StreamDeck .gitignore "$stage/Gimbal/"
+cp -R Makefile README.md CONTRIBUTING.md LICENSE docs Sources Scripts Resources Tests StreamDeck .gitignore "$stage/Gimbal/"
 cp -R outputs/Gimbal.app outputs/Gimbal.streamDeckPlugin outputs/Gimbal.streamDeckProfile "$stage/Gimbal/outputs/"
 (cd "$stage" && COPYFILE_DISABLE=1 zip -rqX Gimbal.zip Gimbal -x '*.DS_Store')
 unzip -tq "$stage/Gimbal.zip"

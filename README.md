@@ -78,6 +78,8 @@ git archive HEAD | tar -x -C "$stage"
 
 Inspect `"$stage/outputs/Gimbal-1.1.zip"` before distribution. It includes the app, plugin, generated sample profile, source and tests. The script verifies the extracted app signature and executable. Update the package filename, app plist and plugin manifest together for future versions.
 
+Compare extracted files when checking a rebuild. ZIP timestamps can vary, and the sample profile records the build machine’s macOS and Stream Deck versions in `package.json`. Its `AppVersion` refers to Stream Deck. The plugin version comes from [manifest.json](StreamDeck/family.lachmish.gimbal.sdPlugin/manifest.json).
+
 ### Import reference
 
 The source baseline is the corrected `Gimbal-1.1.zip` containing app **1.1.0 (2)** and plugin **1.1.0.0**. Its SHA-256 is `258e5d7c11375145473a0a9b8c17fb68b7e3b250c8d56fd4c0a69e50b6069a93`. The corrected build retries a clipped resize after a display transfer and includes minimum-width and native full-screen checks in [Tests/Live.swift](Tests/Live.swift).

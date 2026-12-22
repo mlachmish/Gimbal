@@ -1,4 +1,58 @@
+# Build products, staging areas and release archives
 /work/
 /outputs/
-.DS_Store
+/build/
 .build/
+DerivedData/
+*.app/
+*.dSYM/
+*.xcarchive/
+*.zip
+*.dmg
+*.pkg
+*.streamDeckPlugin
+
+# Stream Deck exports and local copies. Keep the plugin source under StreamDeck.
+*.sdPlugin/
+!/StreamDeck/family.lachmish.gimbal.sdPlugin/
+*.sdProfile/
+*.streamDeckProfile
+*.streamDeckProfilesBackup
+ProfilesV2/
+ProfilesV3/
+*.patch.json
+
+# Machine-specific reviews, backups and diagnostics
+/Review/
+/private/
+backup/
+backups/
+*.bak
+*.old
+*.log
+*.crash
+*.ips
+
+# Local settings, credentials and signing material
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.cer
+*.keychain
+*.keychain-db
+*.mobileprovision
+*.provisionprofile
+
+# macOS, Xcode and language tools
+.DS_Store
+._*
+xcuserdata/
+*.xcuserstate
+node_modules/
+__pycache__/
+*.pyc
+.venv/

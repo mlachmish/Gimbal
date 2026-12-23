@@ -17,6 +17,14 @@ Two clicks in one batch advance two corners. For clicks in different batches, th
 
 The engine keeps overrides by display ID. Auto checks the full screen’s aspect ratio before considering the arrangement of other displays. A ratio of 21:9 or wider selects Ultrawide. Moving a window preserves its tile across all three layouts. The next turn uses the destination’s mode.
 
+## Keyboard and menu bar
+
+[HotKeys.swift](../Sources/HotKeys.swift) defines the six bindings used for global shortcuts, menu equivalents and Practice. Adding Shift to either horizontal shortcut sends the same display command as the Display Dial.
+
+[MenuIndicator.swift](../Sources/MenuIndicator.swift) renders a template image from the layout and display order. Commands update it immediately. [FocusMonitor.swift](../Sources/FocusMonitor.swift) observes the front app for focus, move and resize events and refreshes after 90 ms of quiet. It also listens for app, Space and display changes. When the front app lacks notification support, a 1.5-second timer refreshes the status. These checks work without a connected dial.
+
+If the focused frame is unavailable, Gimbal resolves the last display’s layout again, clears the position and display highlights, and exposes the status message through the tooltip and Accessibility value.
+
 ## Three columns
 
 `Mode.frames(in:)` supplies the same geometry to the placement engine and the Practice preview. For a usable width of `w`, the column boundaries are `floor(w / 4)` and `floor(3 * w / 4)` points from the usable left edge. Adjacent columns share a boundary, so odd widths leave no gaps. Moving the Dock changes the usable frame without changing the aspect ratio used by Auto.

@@ -13,6 +13,9 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
     private var checks: Timer?
     private var monitor: Timer?
     private var last = Feedback.message("Ready")
+    private var indicator: MenuIndicator?
+    private var lastDisplayID: String?
+    private var focusMonitor: FocusMonitor?
 
     private struct LayoutChoice {
         let displayID: String
@@ -21,8 +24,7 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
 
     func applicationDidFinishLaunching(_ note: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "rectangle.split.2x2", accessibilityDescription: "Gimbal")
-        item.button?.toolTip = "Gimbal"
+        updateStatus(last)
         menu.delegate = self
         item.menu = menu
         keys = HotKeys { [weak self] cmd in
@@ -33,12 +35,10 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
         // A directly delivered key event (e.g. an app-scoped keyboard tool)
         // bypasses the global hotkey dispatcher. Handle it inside Practice too.
         practiceKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            let modifiers = event.modifierFlags.intersection([.control, .option, .command, .shift])
             guard let self, self.practice?.isVisible == true, event.window === self.practice,
-                  modifiers == [.control, .option, .command],
-                  let key = HotKeys.bindings.first(where: { $0.0 == Int(event.keyCode) })
+                  let key = HotKeys.match(keyCode: Int(event.keyCode), modifiers: event.modifierFlags)
             else { return event }
-            if !self.model.running { self.model.command(key.2) }
+            if !self.model.running { self.model.command(key.command) }
             return nil
         }
         do {
@@ -51,11 +51,14 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
         }
         controller.onResult = { [weak self] result, plan in
             guard let self else { return }
-            self.last = result
-            self.item.button?.toolTip = "Gimbal · " + result.mode + " · " + result.position
+            self.updateStatus(result, display: plan?.display)
             if let plan, self.practice?.isKeyWindow == true {
                 self.model.refresh(result, plan, auto: self.controller.engine.overrides[plan.display.id] == nil)
             }
+        }
+        focusMonitor = FocusMonitor { [weak self] in
+            guard let self, !self.model.running else { return }
+            _ = self.controller.handle([.status])
         }
         model.command = { [weak self] command in
             guard let self else { return }
@@ -71,6 +74,30 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
         }
     }
 
+    private func updateStatus(_ feedback: Feedback, display: Display? = nil) {
+        let next: MenuIndicator
+        if let display, Mode(rawValue: feedback.mode) != nil {
+            lastDisplayID = display.id
+            guard feedback != last || indicator == nil else { return }
+            next = MenuIndicator(feedback)
+        } else {
+            // Re-resolve overrides and topology even for repeated "No window" messages.
+            let screens = Display.connected
+            let idle = screens.first { $0.id == lastDisplayID } ?? screens.first
+            let mode = idle.map { controller.engine.mode(for: $0, in: screens) } ?? .halves
+            next = MenuIndicator(feedback, idleMode: mode)
+        }
+        if next != indicator {
+            item.button?.image = next.image()
+            indicator = next
+        }
+        guard feedback != last || item.button?.toolTip == nil else { return }
+        last = feedback
+        item.button?.toolTip = "Gimbal · " + feedback.summary
+        item.button?.setAccessibilityLabel("Gimbal")
+        item.button?.setAccessibilityValue(feedback.summary)
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showPractice()
         return true
@@ -83,22 +110,34 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        func add(_ name: String, _ selector: Selector? = nil, tag: Int = 0) {
+        func add(_ name: String, _ selector: Selector? = nil) {
             let e = NSMenuItem(title: name, action: selector, keyEquivalent: "")
             e.target = self
-            e.tag = tag
             menu.addItem(e)
         }
+        func action(_ command: Command, _ title: String) {
+            let shortcut = HotKeys.bindings.first { $0.command == command }
+            let row = menu.addItem(withTitle: shortcut?.title ?? title, action: #selector(windowAction(_:)),
+                                   keyEquivalent: "")
+            row.target = self
+            row.representedObject = command
+            if let shortcut, keys?.unavailable.contains(shortcut.text) != true {
+                row.keyEquivalent = shortcut.equivalent
+                row.keyEquivalentModifierMask = shortcut.modifiers
+            }
+        }
         add("Gimbal    ·    " + (AXIsProcessTrusted() ? "Ready" : "Practice only"))
-        if last.mode != "Gimbal" { add(last.mode + "    " + last.position) }
+        add(last.summary)
         if !model.warning.isEmpty { add(model.warning) }
         menu.addItem(.separator())
         let screens = Display.connected
-        for d in screens.sorted(by: { $0.frame.minY < $1.frame.minY }) {
+        for (index, d) in Display.ordered(screens).enumerated() {
             let selected = controller.engine.overrides[d.id]
             let automatic = d.defaultMode(in: screens)
-            let title = d.name + "    ·    " + (selected ?? automatic).rawValue + (selected == nil ? " (Auto)" : "")
+            let prefix = screens.count > 1 ? "\(index + 1)   " : ""
+            let title = prefix + d.name + "    ·    " + (selected ?? automatic).rawValue + (selected == nil ? " (Auto)" : "")
             let row = menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            if last.screenNumber == index + 1 && screens.count > 1 { row.state = .on }
             let choices = NSMenu(title: d.name)
             func choice(_ title: String, _ mode: Mode?) {
                 let entry = choices.addItem(withTitle: title, action: #selector(selectLayout(_:)), keyEquivalent: "")
@@ -115,14 +154,12 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
         }
         add("Reset all displays to Auto", #selector(resetModes))
         menu.addItem(.separator())
-        add("Move to Previous Display", #selector(windowAction(_:)), tag: 0)
-        add("Move to Next Display", #selector(windowAction(_:)), tag: 1)
-        add("Move to Center", #selector(windowAction(_:)), tag: 2)
-        add("Toggle Full Screen", #selector(windowAction(_:)), tag: 3)
-        menu.addItem(.separator())
-        add("Turn left / right      ⌃⌥⌘ ← / →")
-        add("Switch layout         ⌃⌥⌘ ↓")
-        add("Maximize                 ⌃⌥⌘ ↑")
+        for binding in HotKeys.bindings {
+            if binding.command == .display(-1) { menu.addItem(.separator()) }
+            action(binding.command, binding.title)
+        }
+        action(.center, "Move to Center")
+        action(.fullScreen, "Toggle Full Screen")
         menu.addItem(.separator())
         add("Practice Window…", #selector(showPractice))
         if !AXIsProcessTrusted() { add("Allow Accessibility…", #selector(allow)) }
@@ -130,9 +167,8 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
     }
 
     @objc func windowAction(_ sender: NSMenuItem) {
-        let commands: [Command] = [.display(-1), .display(1), .center, .fullScreen]
-        guard commands.indices.contains(sender.tag) else { return }
-        let result = dispatch([commands[sender.tag]])
+        guard let command = sender.representedObject as? Command else { return }
+        let result = dispatch([command])
         bridge?.send(result)
     }
 
@@ -152,7 +188,7 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
 
     @objc func showPractice() {
         if practice == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 435, height: 370),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 435, height: 402),
                              styleMask: [.titled, .closable, .resizable, .miniaturizable],
                              backing: .buffered, defer: false)
             w.title = "Gimbal · Practice"
@@ -162,7 +198,7 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
             let host = NSHostingView(rootView: PracticeView(model: model))
             host.sizingOptions = []
             w.contentView = host
-            w.setContentSize(NSSize(width: 435, height: 370))
+            w.setContentSize(NSSize(width: 435, height: 402))
             w.center()
             w.delegate = self
             practice = w
@@ -175,7 +211,10 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
             monitor = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
                 guard let self else { return }
                 let allowed = AXIsProcessTrusted()
-                if self.model.trusted != allowed { self.model.trusted = allowed }
+                if self.model.trusted != allowed {
+                    self.model.trusted = allowed
+                    self.focusMonitor?.changed()
+                }
             }
         }
     }
@@ -189,6 +228,7 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
         practice = nil
         controller.engine.failed(key: .practice)
         NSApp.hide(nil)
+        focusMonitor?.changed()
     }
 
     func windowDidBecomeKey(_ notification: Notification) { refreshPractice() }
@@ -228,6 +268,20 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
                 steps.append((d, .ultrawide, .turn(-1), zones[0]))
                 for i in [1, 2, 0] { steps.append((d, .ultrawide, .turn(1), zones[i])) }
                 for i in [2, 1, 0] { steps.append((d, .ultrawide, .turn(-1), zones[i])) }
+                steps.append((d, .ultrawide, .maximize, d.usable))
+            }
+        }
+        // Finish each display's tests maximized. A maximized window should
+        // land exactly in the next display's usable frame in both directions.
+        let ring = Display.ordered(Display.connected)
+        if let start = steps.last?.display, ring.count > 1 {
+            var current = start
+            for direction in [1, -1] {
+                for _ in ring {
+                    current = current.destination(direction, in: ring)
+                    let mode: Mode = current.isUltrawide ? .ultrawide : .halves
+                    steps.append((current, mode, .display(direction), current.usable))
+                }
             }
         }
         model.running = true
@@ -250,7 +304,11 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
                 tester.engine.select(step.mode, for: step.display)
             }
             let actual = Display.flip(w.frame, primaryHeight: h)
-            let mode = tester.engine.mode(for: step.display, in: Display.connected)
+            let screens = Display.connected
+            let mode = tester.engine.mode(for: step.display, in: screens)
+            let observed = Plan(display: step.display, mode: mode, rect: actual,
+                                shouldWrite: false, toggleFullScreen: false)
+            self.updateStatus(.placement(observed, displays: screens), display: step.display)
             if actual.near(step.expected) && mode == step.mode { ok += 1 }
             count += 1
             self.model.screen = step.display.name

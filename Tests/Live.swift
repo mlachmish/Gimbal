@@ -7,6 +7,7 @@ final class Live: NSObject, NSApplicationDelegate {
     var a = NSWindow(), b = NSWindow()
     let status = NSTextField(labelWithString: "Ready")
     let start = NSButton()
+    let transfers = NSButton()
     var screens: [Display] = []
     var jobs = [(NSWindow, Display, CGRect?, String, CGRect, String)]()
     var initial = [CGRect]()
@@ -59,17 +60,104 @@ final class Live: NSObject, NSApplicationDelegate {
         let quit = NSButton(title:"Quit",target:self,action:#selector(exitApp))
         quit.frame = NSRect(x:200,y:15,width:85,height:35)
         a.contentView?.addSubview(quit)
+        transfers.frame = NSRect(x: 310, y: 15, width: 210, height: 35)
+        transfers.bezelStyle = .rounded
+        transfers.title = "Test display transfers"
+        transfers.target = self
+        transfers.action = #selector(testTransfers)
+        a.contentView?.addSubview(transfers)
         NSApp.activate(ignoringOtherApps:true)
         b.orderFront(nil)
         a.makeKeyAndOrderFront(nil)
         initial = [a.frame,b.frame]
+        for window in [a, b] {
+            for note in [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification] {
+                NotificationCenter.default.addObserver(self, selector: #selector(updateReadout),
+                                                       name: note, object: window)
+            }
+        }
+        updateReadout()
+    }
+
+    // Passive readback for keyboard testing. No hotkeys, pipe reads, layout
+    // changes or calls into the running app. Observe both actual AppKit frames.
+    @objc func updateReadout() {
+        let displays = Display.ordered(Display.connected)
+        for (window, label) in [(a, "A"), (b, "B")] {
+            let frame = Display.flip(window.frame, primaryHeight: h)
+            guard let i = displays.firstIndex(where: { $0.id == Display.containing(frame, in: displays)?.id })
+            else { continue }
+            let size = "\(Int(frame.width))×\(Int(frame.height))"
+            let title = "Gimbal Check · " + label + " · \(i + 1)/\(displays.count) " + displays[i].name + " · " + size
+            if window.title != title { window.title = title }
+        }
+        if !active && done == 0 && initial.count == 2 && results.isEmpty {
+            let stationary = b.frame == initial[1] ? "unchanged" : "moved"
+            status.stringValue = a.title + "\n" + b.title + " · " + stationary
+                + "\nTry ⌃⌥⇧⌘ with ← or → to move the focused test window."
+                + "\nRun live checks separately to exercise all layouts."
+        }
     }
     @objc func exitApp() { NSApp.terminate(nil) }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    // Exercise the actual installed app while the plugin is active. Only write
+    // transfers, never read the plugin's replies. Verify AppKit frames instead.
+    @objc func testTransfers() {
+        guard !active, NSApp.isActive, a.isKeyWindow, b.isVisible else { return }
+        let ring = Display.ordered(Display.connected)
+        guard ring.count > 1 else { status.stringValue = "Connect a second display."; return }
+        active = true
+        start.isEnabled = false
+        transfers.isEnabled = false
+        signal(SIGPIPE, SIG_IGN)
+        let fd = open(root.appendingPathComponent("input").path, O_WRONLY | O_NONBLOCK | O_NOFOLLOW)
+        let before = a.frame, second = b.frame
+        let total = ring.count * 2
+        func complete(_ message: String) {
+            if fd >= 0 { close(fd) }
+            a.setFrame(before, display: true)
+            active = false
+            start.isEnabled = true
+            transfers.isEnabled = true
+            status.stringValue = message
+        }
+        guard fd >= 0 else { complete("Start Gimbal first."); return }
+        func step(_ index: Int) {
+            guard index < total else {
+                complete("\(total)/\(total) transfers passed · both directions\nWindow B unchanged · A restored")
+                return
+            }
+            let prior = Display.flip(a.frame, primaryHeight: h)
+            guard NSApp.isActive, a.isVisible, a.isKeyWindow, b.frame == second,
+                  ring == Display.ordered(Display.connected),
+                  let source = Display.containing(prior, in: ring) else {
+                complete("Stopped · focus, displays or second window changed.")
+                return
+            }
+            let direction = index < ring.count ? 1 : -1
+            let destination = source.destination(direction, in: ring)
+            let expected = Placement.transfer(prior, from: source, to: destination)
+            status.stringValue = "Transfer \(index + 1)/\(total) · \(destination.name)"
+            let data = Data("display \(direction)\n".utf8)
+            let written = data.withUnsafeBytes { write(fd, $0.baseAddress, data.count) }
+            guard written == data.count else { complete("Gimbal unavailable."); return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                let actual = Display.flip(self.a.frame, primaryHeight: self.h)
+                guard actual.near(expected), self.b.frame == second else {
+                    complete("Failed · \(source.name) to \(destination.name)\nExpected \(expected)\nObserved \(actual)")
+                    return
+                }
+                step(index + 1)
+            }
+        }
+        step(0)
+    }
+
     @objc func run() {
         guard !active else { return }
         active = true
         start.isEnabled = false
+        transfers.isEnabled = false
         results = []
         delays = []
         defaults = []
@@ -207,6 +295,7 @@ final class Live: NSObject, NSApplicationDelegate {
         if reader >= 0 { close(reader); reader = -1 }
         active = false
         start.isEnabled = true
+        transfers.isEnabled = true
         b.minSize = .zero
         if a.styleMask.contains(.fullScreen) { a.toggleFullScreen(nil) }
         else { a.setFrame(initial[0],display:true) }

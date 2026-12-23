@@ -73,6 +73,23 @@ struct PracticeView: View {
             .accessibilityLabel(name)
     }
 
+    private func transfer(_ direction: Int) -> some View {
+        let previous = direction < 0
+        let command = Command.display(direction)
+        let binding = HotKeys.bindings.first { $0.command == command }
+        return Button { model.command(command) } label: {
+            HStack(spacing: 6) {
+                Image(systemName: previous ? "arrow.left" : "arrow.right")
+                Text(previous ? "Prev display" : "Next display")
+                Spacer(minLength: 0)
+                Text(binding?.text ?? "").foregroundStyle(.secondary)
+            }.font(.system(size: 11, weight: .medium))
+                .padding(.horizontal, 10).frame(height: 32)
+                .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
+        }.buttonStyle(.plain).help(binding?.title ?? "Move between displays")
+            .accessibilityLabel(binding?.title ?? "Move between displays")
+    }
+
     var body: some View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.085, green: 0.15, blue: 0.20), ink],
@@ -103,6 +120,10 @@ struct PracticeView: View {
                     control("Turn right", "arrow.clockwise", "→", .turn(1))
                     control("Switch", "rectangle.split.2x2", "↓", .toggle)
                     control("Maximize", "arrow.up.left.and.arrow.down.right", "↑", .maximize)
+                }.disabled(model.running)
+                HStack(spacing: 7) {
+                    transfer(-1)
+                    transfer(1)
                 }.disabled(model.running)
                 HStack {
                     Text("⌃⌥⌘  +  ←  →  ↓  ↑").font(.system(size: 12, weight: .medium, design: .rounded))

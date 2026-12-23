@@ -2,6 +2,20 @@
 
 # Finding the right spot
 
+## Move a window between displays
+
+Hold **Control + Option + Shift + Command** and press **←** for the previous display or **→** for the next. Both directions wrap around in the same order as the Display Dial. The same window moves with you. Release Shift to tile it on the destination.
+
+Open **Gimbal → Practice Window** to try the shortcuts or click **Prev display** and **Next display**. The menu lists each display in order and marks the current one.
+
+## Read the menu bar
+
+The miniature layout follows the focused window, including changes made by dragging it. On a desk with multiple screens, the longer mark underneath shows the active display. Hover for the layout, position and display name.
+
+- **One bright tile** shows where a snapped window sits.
+- **All bright tiles** mean maximized. A solid pane means native full screen.
+- **Evenly shaded tiles** mean a free window. If Gimbal loses access to the focused window, it also hides the display marker and shows the reason in the tooltip. It keeps the last display’s layout, falling back to the primary display at startup or after disconnection.
+
 ## Try three columns
 
 Open **Gimbal → Practice Window** and move it to the display you want to try. In the Gimbal menu, choose that display and select **Ultrawide (25% / 50% / 25%)**. Click **Maximize** to start with the full usable desktop.
@@ -71,6 +85,8 @@ Exit native full screen before tiling or changing displays. A maximized window c
 | A turn selects an item and waits for a press | Assign **Window Dial** or **Display Dial** directly to the encoder. A selection wheel adds a confirmation step. |
 
 ## Updating a working installation
+
+Upgrading from 1.2.0 to 1.2.1 only requires replacing the app. The Stream Deck plugin remains at 1.2.0.0.
 
 Build in a separate folder. Keep a copy of the current app and plugin package until the replacement works. Quit Gimbal before replacing the app, then open the new copy and check Accessibility. Open the matching plugin package in Stream Deck. Existing Gimbal actions use stable identifiers, so updating the plugin does not require importing the sample profile again.
 

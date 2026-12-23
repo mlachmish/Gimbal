@@ -1,3 +1,5 @@
+import AppKit
+import Carbon
 import Foundation
 import CoreGraphics
 
@@ -56,6 +58,83 @@ expect(standard.defaultMode(in: [standard]) == .halves, "below threshold despite
 let ring = Display.ordered(screens)
 expect(ring == [side,upper,lower], "independent of primary display order")
 expect(Display.ordered([upper,side,lower]) == ring, "same order after reconnect")
+// Exercise the same keyboard table used for Carbon, the menu and Practice.
+let standardModifiers: NSEvent.ModifierFlags = [.control, .option, .command]
+let displayModifiers = standardModifiers.union(.shift)
+let shortcuts: [(Int, NSEvent.ModifierFlags, Command, String)] = [
+    (kVK_LeftArrow, standardModifiers, .turn(-1), "←"),
+    (kVK_RightArrow, standardModifiers, .turn(1), "→"),
+    (kVK_UpArrow, standardModifiers, .maximize, "↑"),
+    (kVK_DownArrow, standardModifiers, .toggle, "↓"),
+    (kVK_LeftArrow, displayModifiers, .display(-1), "←"),
+    (kVK_RightArrow, displayModifiers, .display(1), "→")
+]
+expect(HotKeys.bindings.count == shortcuts.count, "only the six advertised shortcuts")
+for (code, flags, command, arrow) in shortcuts {
+    let match = HotKeys.match(keyCode: code, modifiers: flags.union([.numericPad, .function, .capsLock]))
+    expect(match?.command == command && match?.arrow == arrow, "physical arrow maps to the correct action")
+    let carbon = UInt32(controlKey | optionKey | cmdKey | (flags.contains(.shift) ? shiftKey : 0))
+    expect(match?.carbonModifiers == carbon && match?.equivalent.count == 1, "Carbon and menu modifiers agree")
+    for key: NSEvent.ModifierFlags in [.control, .option, .command] {
+        expect(HotKeys.match(keyCode: code, modifiers: flags.subtracting(key)) == nil, "leave other shortcuts alone")
+    }
+}
+for code in [kVK_UpArrow, kVK_DownArrow, kVK_Space] {
+    expect(HotKeys.match(keyCode: code, modifiers: displayModifiers) == nil, "don't steal other shifted shortcuts")
+}
+let nextDisplay = HotKeys.match(keyCode: kVK_RightArrow, modifiers: displayModifiers)!.command
+let previousDisplay = HotKeys.match(keyCode: kVK_LeftArrow, modifiers: displayModifiers)!.command
+var keyboardEngine = Engine<Int>()
+var windowFrame = side.usable
+for (index, dest) in [upper, lower, side, lower, upper, side].enumerated() {
+    let plan = keyboardEngine.plan([index < 3 ? nextDisplay : previousDisplay], key: 1, observed: windowFrame,
+                                   displays: screens, time: Double(index))!
+    expect(plan.display == dest && plan.rect == dest.usable && plan.shouldWrite, "both directions wrap")
+    let feedback = Feedback.placement(plan, displays: screens)
+    expect(feedback.screenNumber == ring.firstIndex(of: dest)! + 1, "same display order as dial")
+    expect(feedback.summary.contains(dest.name), "name in accessible status")
+    let image = MenuIndicator(feedback)
+    expect(image.tiles.allSatisfy { $0.alpha == 1 }, "maximized lights the layout")
+    expect(image.displays.count == 3 && image.displays[feedback.screenNumber! - 1].alpha == 1,
+           "highlight destination")
+    windowFrame = plan.rect
+}
+let iconBounds = CGRect(origin: .zero, size: MenuIndicator.size)
+for mode in Mode.allCases {
+    let tiles = mode.frames(in: iconBounds)
+    for i in tiles.indices {
+        let glyph = MenuIndicator(Feedback(mode: mode.rawValue, position: mode.labels[i], screenNumber: 2, screenCount: 3))
+        expect(glyph.tiles.count == tiles.count, "tile count follows layout")
+        expect(glyph.tiles.filter { $0.alpha == 1 } == [glyph.tiles[i]], "only active tile highlighted")
+        expect(tiles[i].contains(CGPoint(x: glyph.tiles[i].frame.midX, y: glyph.tiles[i].frame.midY)),
+               "physical position follows label, including clockwise bottom row")
+        expect((glyph.tiles + glyph.displays).allSatisfy { iconBounds.contains($0.frame) }, "inside menu bar")
+        for mark in glyph.displays {
+            expect(!glyph.tiles.contains { $0.frame.intersects(mark.frame) }, "display track clears the tiles")
+        }
+    }
+    let free = MenuIndicator(Feedback(mode: mode.rawValue, position: "Free", screenNumber: 1, screenCount: 1))
+    expect(free.displays.isEmpty && free.tiles.allSatisfy { $0.alpha < 1 }, "free, no redundant single dot")
+    let full = MenuIndicator(Feedback(mode: mode.rawValue, position: "Full screen", screenNumber: 7, screenCount: 7))
+    expect(full.tiles.count == 1 && full.displays.last?.frame.maxX == 19, "native full screen and compact track")
+}
+for mode in Mode.allCases {
+    for message in ["Ready", "No window", "Allow access", "Focus changed", "App busy", "Full screen"] {
+        let status = Feedback.message(message)
+        let idle = MenuIndicator(status, idleMode: mode)
+        expect(idle.tiles.count == mode.labels.count, "keep layout while idle")
+        expect(idle.tiles.allSatisfy { $0.alpha > 0 && $0.alpha < 1 } &&
+               Set(idle.tiles.map(\.alpha)).count == 1 && idle.displays.isEmpty, "clear both highlights")
+        expect(idle.image().isTemplate && idle.image().size == MenuIndicator.size, "native template at startup and idle")
+        expect(status.summary == message, "tooltip keeps the reason for missing window data")
+    }
+}
+let focused = Feedback(mode: "Ultrawide", position: "Center", screenNumber: 2,
+                       screenCount: 3, screenName: "Main")
+expect(focused.summary == "Ultrawide · Center · Display 2 of 3 · Main", "accessible window state")
+expect(MenuIndicator(focused, idleMode: .halves).tiles[1].alpha == 1, "focused layout takes priority")
+expect(MenuIndicator(.message("Ready")).tiles.count == 2, "neutral startup without displays")
+
 expect(upper.destination(1,in:ring) == lower, "next display")
 expect(upper.destination(-1,in:ring) == side, "previous display")
 expect(side.destination(-1,in:ring) == lower, "negative wrap")

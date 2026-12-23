@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="#controls">Controls</a> &nbsp;·&nbsp;
+  <a href="#menu-bar">Menu bar</a> &nbsp;·&nbsp;
   <a href="#ultrawide">Ultrawide</a> &nbsp;·&nbsp;
   <a href="#get-started">Get started</a> &nbsp;·&nbsp;
   <a href="#multiple-displays">Multiple displays</a> &nbsp;·&nbsp;
@@ -28,11 +29,21 @@
 | Tap the strip | Fill the usable desktop | Center the window |
 | Hold the strip | Restore Auto on this display | Toggle native full screen |
 
-**Keyboard** &nbsp; Hold <kbd>⌃ Control</kbd> <kbd>⌥ Option</kbd> <kbd>⌘ Command</kbd> and press <kbd>←</kbd> or <kbd>→</kbd> to tile, <kbd>↓</kbd> to switch layouts, or <kbd>↑</kbd> to maximize. Use the menu bar for display moves, centering and full screen.
+**Keyboard** &nbsp; Hold <kbd>⌃ Control</kbd> <kbd>⌥ Option</kbd> <kbd>⌘ Command</kbd> and press <kbd>←</kbd> or <kbd>→</kbd> to tile, <kbd>↓</kbd> to switch layouts, or <kbd>↑</kbd> to maximize.
+
+**New in 1.2.1** &nbsp; Add <kbd>⇧ Shift</kbd> to the left or right shortcut to move the focused window to the previous or next display. Try **⌃⌥⇧⌘ →** in Practice Window, then **⌃⌥⇧⌘ ←** to bring it back.
+
+## Menu bar
+
+The icon shows the focused window’s layout. The bright tile marks its position, and the longer mark underneath identifies the display. Hover for details or click to see the shortcuts.
+
+<img src="docs/assets/menu-bar.png" width="440" alt="Menu bar examples showing left half, top right quarter, ultrawide center, bottom left quarter, maximized and free">
+
+A maximized window lights every tile. A free window leaves the tiles evenly shaded. When Gimbal can’t read a focused window, it keeps the layout visible and clears the highlights. [How to read the icon](docs/guide.md#read-the-menu-bar)
 
 ## Ultrawide
 
-**New in Gimbal 1.2.** Give your main window the middle half of the desktop and keep a full-height column on each side. Auto selects **Ultrawide** on displays with an aspect ratio of 21:9 or wider. On any display, open the Gimbal menu, choose the display’s name and select **Ultrawide (25% / 50% / 25%)**.
+Give your main window the middle half of the desktop and keep a full-height column on each side. Auto selects **Ultrawide** on displays with an aspect ratio of 21:9 or wider. On any display, open the Gimbal menu, choose the display’s name and select **Ultrawide (25% / 50% / 25%)**.
 
 ![Three full-height columns. Left 25%, center 50%, right 25%.](docs/assets/ultrawide.svg)
 
@@ -74,4 +85,4 @@ A native Swift app handles window placement through macOS Accessibility. The Str
 
 ---
 
-Gimbal 1.2 &nbsp;·&nbsp; Made by [Matan Lachmish](https://github.com/mlachmish) &nbsp;·&nbsp; [MIT License](LICENSE)
+Gimbal 1.2.1 &nbsp;·&nbsp; Made by [Matan Lachmish](https://github.com/mlachmish) &nbsp;·&nbsp; [MIT License](LICENSE)

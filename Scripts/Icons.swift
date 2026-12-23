@@ -1,6 +1,7 @@
 import CoreGraphics
 import ImageIO
 import Foundation
+import UniformTypeIdentifiers
 
 // A vector grid is shared by the app and Stream Deck, with one active pane.
 func render(_ path: String, pixels: Int, monochrome: Bool = false, inset: CGFloat = 0) {
@@ -45,12 +46,6 @@ func render(_ path: String, pixels: Int, monochrome: Bool = false, inset: CGFloa
     CGImageDestinationAddImage(out, context.makeImage()!, nil)
     precondition(CGImageDestinationFinalize(out))
 }
-for size in [16,32,128,256,512] {
-    for factor in [1,2] {
-        let suffix = factor == 1 ? "" : "@2x"
-        render("work/Gimbal.iconset/icon_\(size)x\(size)\(suffix).png", pixels: factor * size, inset: 8)
-    }
-}
 for (name, size) in [("action",20),("plugin",256),("key",72)] {
     for factor in [1,2] {
         let suffix = factor == 1 ? "" : "@2x"
@@ -58,17 +53,26 @@ for (name, size) in [("action",20),("plugin",256),("key",72)] {
     }
 }
 
-// Pack the PNG representations directly so builds also work without iconservices.
-func chunk(_ key: String, _ payload: Data) -> Data {
-    var length = UInt32(payload.count + 8).bigEndian
-    return Data(key.utf8) + withUnsafeBytes(of: &length) { Data($0) } + payload
+// Let macOS encode the small RGB + mask pairs used by System Settings.
+// A 16pt @2x and a 32pt @1x have identical pixel sizes but different roles.
+let sizes = [16, 32, 128, 256, 512]
+let output = URL(fileURLWithPath: "work/Gimbal.icns")
+guard let writer = CGImageDestinationCreateWithURL(output as CFURL, UTType.icns.identifier as CFString,
+                                                   sizes.count * 2, nil) else {
+    fatalError("Unable to create the macOS icon file")
 }
-var icons = Data()
-for (key, size, retina) in [("icp4",16,false),("icp5",32,false),("ic07",128,false),("ic08",256,false),
-                            ("ic09",512,false),("ic11",16,true),("ic12",32,true),("ic13",128,true),
-                            ("ic14",256,true),("ic10",512,true)] {
-    let suffix = retina ? "@2x" : ""
-    let url = URL(fileURLWithPath: "work/Gimbal.iconset/icon_\(size)x\(size)\(suffix).png")
-    icons += chunk(key, try Data(contentsOf: url))
+for size in sizes {
+    for factor in [1, 2] {
+        let suffix = factor == 1 ? "" : "@2x"
+        let url = URL(fileURLWithPath: "work/Gimbal.iconset/icon_\(size)x\(size)\(suffix).png")
+        render(url.path, pixels: factor * size, inset: 8)
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            fatalError("Unable to decode \(url.lastPathComponent)")
+        }
+        let dpi = 72 * factor
+        CGImageDestinationAddImage(writer, image, [kCGImagePropertyDPIWidth: dpi,
+                                                  kCGImagePropertyDPIHeight: dpi] as CFDictionary)
+    }
 }
-try chunk("icns", icons).write(to: URL(fileURLWithPath: "work/Gimbal.icns"))
+precondition(CGImageDestinationFinalize(writer), "Unable to finalize the macOS icon")

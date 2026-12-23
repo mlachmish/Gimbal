@@ -15,7 +15,7 @@ make test
 
 Build first, including after plugin edits. `make test` compares the staged plugin against the source before exercising it. The automated tests use simulated windows and temporary pipes. These two commands do not launch the menu bar app, require Accessibility permission or touch a profile.
 
-The 1.2 tests cover the 21:9 threshold, odd usable widths, column wraparound, display transfers and independent layout choices. The simulated dials also check that the strip highlights the matching column after a turn.
+The tests cover all six shortcut bindings, menu bar highlights and idle states, the 21:9 threshold, odd usable widths, column wraparound, display transfers and independent layout choices. The simulated dials check the strip highlights. [Icon tests](Tests/Icons.swift) decode all ten app icon sizes and scales with macOS `iconutil` and compare them to the source artwork.
 
 | Command | What it produces |
 | --- | --- |
@@ -40,7 +40,9 @@ The [architecture notes](docs/architecture.md) explain how the two processes han
 
 ## Manual checks
 
-**Practice.** Open **Gimbal → Practice Window → Test displays**. This runs 13 checks per display plus eight more on each ultrawide, using Gimbal’s own window. It preserves existing layout overrides.
+**Practice.** Open **Gimbal → Practice Window → Test displays**. This runs 13 checks per display plus nine more on each ultrawide. With multiple displays, it also tests maximized transfers in both directions around the entire desk. It preserves existing layout overrides.
+
+**Keyboard and icon.** With `work/GimbalCheck.app` built using `make live`, focus test window A. Try **⌃⌥⇧⌘ →** and **⌃⌥⇧⌘ ←**. Check the display number in the title, confirm B stays put and compare the menu bar with the window. Drag the window off a tile, then switch focus. **Test display transfers** checks both directions using the command pipe and real window frames. You can leave Stream Deck running for this test.
 
 **Live windows.** Run `make live` to build the helper. Before launching it, quit Stream Deck or select a profile with no active Gimbal actions so the plugin and helper do not compete for replies. Use a single running copy of Gimbal with Accessibility enabled.
 
@@ -65,9 +67,9 @@ git archive HEAD | tar -x -C "$stage"
 (cd "$stage" && make all && make test && ./Scripts/package.sh)
 ```
 
-Inspect `"$stage/outputs/Gimbal-1.2.zip"` before distributing it. The archive includes the app, plugin, sample profile, source, tests, docs and MIT license. The script verifies the extracted app’s signature and compares its executable with the build.
+Inspect `"$stage/outputs/Gimbal-1.2.1.zip"` before distributing it. The archive includes the app, plugin, sample profile, source, tests, docs and MIT license. The script verifies the extracted app’s signature and compares its executable with the build.
 
-For 1.2, the [app plist](Resources/Info.plist) specifies **1.2.0 (build 3)** and the [plugin manifest](StreamDeck/family.lachmish.gimbal.sdPlugin/manifest.json) specifies **1.2.0.0**. Keep both in sync with the [archive filename](Scripts/package.sh) when changing versions.
+For 1.2.1, the [app plist](Resources/Info.plist) specifies **1.2.1 (build 5)**. The [packaging script](Scripts/package.sh) uses the app version for the filename. The unchanged [plugin](StreamDeck/family.lachmish.gimbal.sdPlugin/manifest.json) stays at **1.2.0.0**.
 
 ZIP timestamps vary. The generated profile uses an empty device UUID, but `package.json` records the build machine’s macOS and Stream Deck versions. Its `AppVersion` refers to Stream Deck.
 

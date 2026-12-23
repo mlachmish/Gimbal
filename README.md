@@ -37,6 +37,8 @@
 
 The icon shows the focused window’s layout. The bright tile marks its position, and the longer mark underneath identifies the display. Hover for details or click to see the shortcuts.
 
+**Which version is running?** Click the Gimbal icon. The top line shows the app version and build number next to **Ready** or **Practice only**. You’ll also find them beside **Gimbal** in the Practice window.
+
 <img src="docs/assets/menu-bar.png" width="440" alt="Menu bar examples showing left half, top right quarter, ultrawide center, bottom left quarter, maximized and free">
 
 A maximized window lights every tile. A free window leaves the tiles evenly shaded. When Gimbal can’t read a focused window, it keeps the layout visible and clears the highlights. [How to read the icon](docs/guide.md#read-the-menu-bar)
@@ -85,4 +87,4 @@ A native Swift app handles window placement through macOS Accessibility. The Str
 
 ---
 
-Gimbal 1.2.1 &nbsp;·&nbsp; Made by [Matan Lachmish](https://github.com/mlachmish) &nbsp;·&nbsp; [MIT License](LICENSE)
+Gimbal 1.2.2 &nbsp;·&nbsp; Made by [Matan Lachmish](https://github.com/mlachmish) &nbsp;·&nbsp; [MIT License](LICENSE)

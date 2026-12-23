@@ -15,7 +15,8 @@ Which window did you start with, what did you do, and where did you expect it to
 
 ## Setup
 
-- macOS and Gimbal versions
+- macOS version
+- Gimbal version and build number (click the menu bar icon and read the first line)
 - App being moved and its initial position
 - Display arrangement, approximate resolutions and layouts
 - Stream Deck and plugin versions, if applicable

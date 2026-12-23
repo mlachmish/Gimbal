@@ -32,6 +32,14 @@ func expect(_ ok: @autoclosure () -> Bool, _ msg: String, _ line: Int = #line) {
     checks += 1
     if !ok() { fatalError("Line \(line) · " + msg) }
 }
+// Different builds can share a release number. Keep both visible when available.
+let versionKey = "CFBundleShortVersionString", buildKey = "CFBundleVersion"
+expect(AppVersion.label(from: [versionKey: "1.2.1", buildKey: "4"]) == "1.2.1 (build 4)", "first build")
+expect(AppVersion.label(from: [versionKey: "1.2.1", buildKey: "5"]) == "1.2.1 (build 5)", "rebuilt app")
+expect(AppVersion.label(from: [versionKey: "2.0", buildKey: " "]) == "2.0", "version only")
+expect(AppVersion.label(from: [buildKey: "12"]) == "Build 12", "build only")
+expect(AppVersion.label(from: [:]) == "Version unavailable", "missing app metadata")
+
 expect(upper.defaultMode(in:screens) == .quarters, "top")
 expect(lower.defaultMode(in:screens) == .ultrawide, "ultrawide uses three columns")
 expect(side.defaultMode(in:screens) == .halves, "side")

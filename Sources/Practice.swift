@@ -97,7 +97,11 @@ struct PracticeView: View {
             VStack(spacing: 15) {
                 HStack(spacing: 9) {
                     Image(systemName: "circle.grid.2x2.fill").foregroundStyle(sea)
-                    Text("Gimbal").font(.system(size: 18, weight: .bold))
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("Gimbal").font(.system(size: 18, weight: .bold))
+                        Text(AppVersion.current).font(.system(size: 12)).monospacedDigit()
+                            .foregroundStyle(.secondary).lineLimit(1)
+                    }
                     Spacer()
                     Button { model.quit() } label: {
                         Image(systemName: "power").font(.system(size: 12, weight: .medium))

@@ -9,7 +9,7 @@ for item in StreamDeck/family.lachmish.gimbal.sdPlugin/*; do
         exit 1
     }
 done
-swiftc -O -module-cache-path work/cache Sources/Layout.swift Sources/Bridge.swift Sources/HotKeys.swift Sources/MenuIndicator.swift Tests/main.swift -o work/test
+swiftc -O -module-cache-path work/cache Sources/Layout.swift Sources/Bridge.swift Sources/HotKeys.swift Sources/MenuIndicator.swift Sources/AppVersion.swift Tests/main.swift -o work/test
 work/test
 nodebin=$(find "$HOME/Library/Application Support/com.elgato.StreamDeck/NodeJS" -path '*/24.*/node' -type f 2>/dev/null | sort | tail -1) || true
 "${nodebin:-node}" Tests/dial.js

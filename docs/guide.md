@@ -86,8 +86,10 @@ Exit native full screen before tiling or changing displays. A maximized window c
 
 ## Updating a working installation
 
-Upgrading from 1.2.0 to 1.2.1 only requires replacing the app. The Stream Deck plugin remains at 1.2.0.0.
+Upgrading from 1.2.0 or 1.2.1 to 1.2.2 only requires replacing the app. The Stream Deck plugin remains at 1.2.0.0.
 
-Build in a separate folder. Keep a copy of the current app and plugin package until the replacement works. Quit Gimbal before replacing the app, then open the new copy and check Accessibility. Open the matching plugin package in Stream Deck. Existing Gimbal actions use stable identifiers, so updating the plugin does not require importing the sample profile again.
+Build in a separate folder. Keep a copy of the current app and plugin package until the replacement works. Quit Gimbal before replacing the app, then open the new copy. Click the menu bar icon and check the first line for **Gimbal 1.2.2 (build 6)**. **Ready** means Gimbal has Accessibility access. If you see **Practice only**, check Accessibility before trying to move another app’s window.
+
+When the plugin changes, open the matching plugin package in Stream Deck. Existing Gimbal actions use stable identifiers, so updating the plugin does not require importing the sample profile again.
 
 [Back to controls](../README.md#controls) · [Verification steps](../CONTRIBUTING.md#manual-checks)

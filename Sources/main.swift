@@ -126,7 +126,7 @@ final class Gimbal: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDel
                 row.keyEquivalentModifierMask = shortcut.modifiers
             }
         }
-        add("Gimbal    ·    " + (AXIsProcessTrusted() ? "Ready" : "Practice only"))
+        add("Gimbal \(AppVersion.current)    ·    " + (AXIsProcessTrusted() ? "Ready" : "Practice only"))
         add(last.summary)
         if !model.warning.isEmpty { add(model.warning) }
         menu.addItem(.separator())

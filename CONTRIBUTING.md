@@ -67,9 +67,9 @@ git archive HEAD | tar -x -C "$stage"
 (cd "$stage" && make all && make test && ./Scripts/package.sh)
 ```
 
-Inspect `"$stage/outputs/Gimbal-1.2.1.zip"` before distributing it. The archive includes the app, plugin, sample profile, source, tests, docs and MIT license. The script verifies the extracted app’s signature and compares its executable with the build.
+Inspect `"$stage/outputs/Gimbal-1.2.2.zip"` before distributing it. The archive includes the app, plugin, sample profile, source, tests, docs and MIT license. The script verifies the extracted app’s signature and compares its executable with the build.
 
-For 1.2.1, the [app plist](Resources/Info.plist) specifies **1.2.1 (build 5)**. The [packaging script](Scripts/package.sh) uses the app version for the filename. The unchanged [plugin](StreamDeck/family.lachmish.gimbal.sdPlugin/manifest.json) stays at **1.2.0.0**.
+Increment the build number in the [app plist](Resources/Info.plist) for each distributed build, even when the version stays the same. The menu and Practice window both read the running bundle’s [version label](Sources/AppVersion.swift). Check that both show **1.2.2 (build 6)** for this build. The [packaging script](Scripts/package.sh) uses the app version for the filename. The unchanged [plugin](StreamDeck/family.lachmish.gimbal.sdPlugin/manifest.json) stays at **1.2.0.0**.
 
 ZIP timestamps vary. The generated profile uses an empty device UUID, but `package.json` records the build machine’s macOS and Stream Deck versions. Its `AppVersion` refers to Stream Deck.
 
